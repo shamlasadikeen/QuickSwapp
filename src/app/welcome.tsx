@@ -1,12 +1,12 @@
 
 import { router } from 'expo-router';
 import {
-    Image,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Image,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 export default function WelcomeScreen() {
@@ -43,7 +43,7 @@ export default function WelcomeScreen() {
         {/* Get Started Button */}
         <TouchableOpacity
           style={styles.button}
-          onPress={() => router.replace('/welcome2')}
+          onPress={() => router.replace('/login')}
         >
           <Text style={styles.buttonText}>
             Get Started
