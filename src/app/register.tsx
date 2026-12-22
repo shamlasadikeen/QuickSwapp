@@ -2,20 +2,62 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+
+import { FieldErrors } from '@/services/api';
+import { registerUser } from '@/services/auth';
 
 export default function Register() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  // NEW: for talking to the server
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formMessage, setFormMessage] = useState('');
+
+  // NEW: runs when "Sign Up" is pressed
+  const handleSignUp = async () => {
+    setErrors({});
+    setFormMessage('');
+
+    // Quick checks on the phone before asking the server
+    const localErrors: FieldErrors = {};
+    if (!username.trim()) localErrors.username = 'Enter a username.';
+    if (!email.trim()) localErrors.email = 'Enter your university email.';
+    if (!password) localErrors.password = 'Enter a password.';
+    if (password !== confirmPassword) localErrors.confirm_password = 'Passwords do not match.';
+    if (Object.keys(localErrors).length > 0) {
+      setErrors(localErrors);
+      return;
+    }
+
+    setLoading(true);
+    const result = await registerUser(username.trim(), email.trim(), password, confirmPassword);
+    setLoading(false);
+
+    if (result.ok) {
+      // Go to the Verify Email screen and tell it which email to verify
+      router.push({
+        pathname: '/verify-email',
+        params: { email: result.data.email ?? email.trim().toLowerCase() },
+      });
+      return;
+    }
+
+    setErrors(result.errors);
+    setFormMessage(result.message);
+  };
 
   return (
     <ScrollView
@@ -34,16 +76,17 @@ export default function Register() {
 
       <View style={styles.form}>
         <TextInput
-          style={styles.input}
+          style={[styles.input, errors.username ? styles.inputError : null]}
           placeholder="Username"
           placeholderTextColor="#999"
           value={username}
           onChangeText={setUsername}
           autoCapitalize="none"
         />
+        {errors.username ? <Text style={styles.errorText}>{errors.username}</Text> : null}
 
         <TextInput
-          style={styles.input}
+          style={[styles.input, errors.email ? styles.inputError : null]}
           placeholder="Email Address"
           placeholderTextColor="#999"
           keyboardType="email-address"
@@ -51,27 +94,44 @@ export default function Register() {
           value={email}
           onChangeText={setEmail}
         />
+        {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
 
         <TextInput
-          style={styles.input}
+          style={[styles.input, errors.password ? styles.inputError : null]}
           placeholder="Password"
           placeholderTextColor="#999"
           secureTextEntry
           value={password}
           onChangeText={setPassword}
         />
+        {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
 
         <TextInput
-          style={styles.input}
+          style={[styles.input, errors.confirm_password ? styles.inputError : null]}
           placeholder="Confirm Password"
           placeholderTextColor="#999"
           secureTextEntry
           value={confirmPassword}
           onChangeText={setConfirmPassword}
         />
+        {errors.confirm_password ? (
+          <Text style={styles.errorText}>{errors.confirm_password}</Text>
+        ) : null}
 
-        <TouchableOpacity style={styles.signUpButton}>
-          <Text style={styles.signUpText}>Sign Up</Text>
+        {formMessage && Object.keys(errors).length === 0 ? (
+          <Text style={styles.formMessage}>{formMessage}</Text>
+        ) : null}
+
+        <TouchableOpacity
+          style={[styles.signUpButton, loading ? styles.buttonDisabled : null]}
+          onPress={handleSignUp}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.signUpText}>Sign Up</Text>
+          )}
         </TouchableOpacity>
 
         <View style={styles.footer}>
@@ -161,5 +221,26 @@ const styles = StyleSheet.create({
     color: '#5423A5',
     fontSize: 13,
     fontWeight: 'bold',
+  },
+
+  // ---------- NEW styles ----------
+  inputError: {
+    borderColor: '#D93F3F',
+  },
+  errorText: {
+    color: '#D93F3F',
+    fontSize: 12,
+    marginTop: -10,
+    marginBottom: 12,
+    marginLeft: 4,
+  },
+  formMessage: {
+    color: '#D93F3F',
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
   },
 });

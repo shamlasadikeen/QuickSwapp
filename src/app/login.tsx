@@ -1,19 +1,58 @@
 
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
+import { loginUser } from '@/services/auth';
+
 export default function Login() {
-  const [email, setEmail] = useState('');
+  // NEW: after verifying, the Verify Email screen sends the email here so it is filled in
+  const params = useLocalSearchParams<{ email?: string }>();
+
+  const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
+
+  // NEW: for talking to the server
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  // NEW: runs when "Sign In" is pressed
+  const handleSignIn = async () => {
+    setErrorMessage('');
+    if (!email.trim() || !password) {
+      setErrorMessage('Enter your email and password.');
+      return;
+    }
+
+    setLoading(true);
+    const result = await loginUser(email.trim(), password);
+    setLoading(false);
+
+    if (result.ok) {
+      router.replace('/home');
+      return;
+    }
+
+    // Account exists but the email is not verified yet -> send them to verify it
+    if (result.status === 403 && result.data.needs_verification) {
+      router.push({
+        pathname: '/verify-email',
+        params: { email: result.data.email ?? email.trim().toLowerCase(), from: 'login' },
+      });
+      return;
+    }
+
+    setErrorMessage(result.message);
+  };
 
   return (
     <ScrollView
@@ -54,8 +93,18 @@ export default function Login() {
           onChangeText={setPassword}
         />
 
-        <TouchableOpacity style={styles.signInButton}>
-          <Text style={styles.signInText}>Sign In</Text>
+        {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+
+        <TouchableOpacity
+          style={[styles.signInButton, loading ? styles.buttonDisabled : null]}
+          onPress={handleSignIn}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.signInText}>Sign In</Text>
+          )}
         </TouchableOpacity>
 
         <Text style={styles.orText}>Or continue with</Text>
@@ -175,5 +224,17 @@ const styles = StyleSheet.create({
     color: '#5423A5',
     fontSize: 13,
     fontWeight: 'bold',
+  },
+
+  // ---------- NEW styles ----------
+  errorText: {
+    color: '#D93F3F',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: -8,
+    marginBottom: 12,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
   },
 });
