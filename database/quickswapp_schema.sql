@@ -61,8 +61,8 @@ CREATE TABLE categories (
 ) ENGINE=InnoDB;
 
 INSERT INTO categories (name) VALUES
-    ('Books & Notes'), ('Electronics'), ('Kitchen'), ('Furniture'),
-    ('Clothing'), ('Sports & Fitness'), ('Stationery'), ('Other');
+    ('Chargers & Cables'), ('Power Banks'), ('Headphones & Earbuds'), ('USB & Storage'),
+    ('Laptop Accessories'), ('Adapters & Hubs'), ('Calculators'), ('Other Gadgets');
 
 -- ---------------------------------------------------------------------
 -- 5. CAMPUS LOCATIONS  (NEW - fixed list of buildings for map + distance)

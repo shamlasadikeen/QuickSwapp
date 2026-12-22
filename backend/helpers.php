@@ -57,3 +57,15 @@ function ends_with(string $text, string $ending): bool
 {
     return $ending === '' || substr($text, -strlen($ending)) === $ending;
 }
+
+/** Full web address of a file inside the backend folder, e.g. 'uploads/items/a.jpg'
+ *  -> 'http://192.168.1.5/QuickSwapp/backend/uploads/items/a.jpg' (works from the phone too). */
+function backend_url(string $path): string
+{
+    $script = $_SERVER['SCRIPT_NAME'] ?? '';
+    $pos    = strpos($script, '/api/');
+    $base   = $pos === false ? '' : substr($script, 0, $pos);   // e.g. '/QuickSwapp/backend'
+    $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
+
+    return 'http://' . $host . $base . '/' . ltrim($path, '/');
+}
