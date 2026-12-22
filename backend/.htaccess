@@ -1,0 +1,11 @@
+# Allow the API to be reached (the project folder above blocks everything else)
+Require all granted
+
+# Make sure Apache passes the "Authorization" header (login token) to PHP
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+
+# Never let anyone download the settings file or the email log
+<Files "config.php">
+    Require all denied
+</Files>
+RedirectMatch 403 /backend/logs/
