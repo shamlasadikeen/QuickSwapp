@@ -20,7 +20,11 @@ $categoryId = (int) ($_GET['category_id'] ?? 0);
 $search     = trim((string) ($_GET['search'] ?? ''));
 $limit      = max(1, min(50, (int) ($_GET['limit'] ?? 20)));
 
-$where  = ["i.status = 'available'"];
+$where  = [
+    "i.status = 'available'",
+    // hide items already promised to someone (accepted, waiting for the handover)
+    "NOT EXISTS (SELECT 1 FROM borrow_requests br WHERE br.item_id = i.item_id AND br.status IN ('accepted','on_loan'))",
+];
 $params = [];
 
 if ($categoryId > 0) {

@@ -114,7 +114,7 @@ export default function ItemDetailsScreen() {
   let action: { label: string; enabled: boolean; tone: 'purple' | 'soft' | 'amber' | 'green' };
   if (item.is_mine) action = { label: 'This is your item', enabled: false, tone: 'soft' };
   else if (item.my_request?.status === 'pending') action = { label: 'Request sent · waiting for the owner', enabled: false, tone: 'amber' };
-  else if (item.my_request?.status === 'accepted') action = { label: 'Request accepted · meet the owner', enabled: false, tone: 'green' };
+  else if (item.my_request?.status === 'accepted') action = { label: 'Accepted! Show your QR code', enabled: true, tone: 'green' };
   else if (item.my_request?.status === 'on_loan') action = { label: "You're borrowing this item", enabled: false, tone: 'green' };
   else action = { label: 'Send Borrow Request', enabled: true, tone: 'purple' };
 
@@ -225,9 +225,9 @@ export default function ItemDetailsScreen() {
         <TouchableOpacity
           style={[styles.actionButton, styles[`action_${action.tone}`]]}
           disabled={!action.enabled}
-          onPress={() => setSheetOpen(true)}
+          onPress={() => (item.my_request?.status === 'accepted' ? router.navigate('/activity') : setSheetOpen(true))}
         >
-          {action.enabled ? <Icon name="send" size={18} color="#FFFFFF" /> : null}
+          {action.enabled ? <Icon name={action.tone === 'green' ? 'qr' : 'send'} size={18} color={action.tone === 'green' ? C.green : '#FFFFFF'} /> : null}
           <Text style={[styles.actionText, action.tone !== 'purple' ? styles[`actionText_${action.tone}`] : null]}>
             {action.label}
           </Text>

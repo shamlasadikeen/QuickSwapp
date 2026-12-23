@@ -93,7 +93,7 @@ export default function HomeScreen() {
   const runAction = (action: Banner['action'] | 'scan') => {
     if (action === 'add') router.push('/add-item');
     else if (action === 'explore') router.navigate('/explore');
-    else if (action === 'scan') Alert.alert('Coming soon', 'Scanning the QR code at handover is added on Day 3.');
+    else if (action === 'scan') router.push('/scan');
     else {
       const calculators = categories.find((c) => c.name === 'Calculators');
       if (calculators) chooseCategory(calculators.category_id);

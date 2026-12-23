@@ -2,13 +2,14 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { C } from '@/constants/ui';
 
-type Tone = 'green' | 'purple' | 'amber' | 'white';
+type Tone = 'green' | 'purple' | 'amber' | 'white' | 'grey';
 
 const TONES: Record<Tone, { bg: string; fg: string }> = {
   green: { bg: C.greenSoft, fg: C.green },
   purple: { bg: C.purpleSoft, fg: C.purple },
   amber: { bg: C.amberSoft, fg: C.amber },
   white: { bg: '#FFFFFF', fg: C.green },
+  grey: { bg: '#EEEBF3', fg: C.grey },
 };
 
 /** Small rounded label, e.g. "✓ Verified" or "Pending". */

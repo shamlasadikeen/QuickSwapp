@@ -35,7 +35,13 @@ if ((int) $item['owner_id'] === $me['user_id']) {
     send_json(400, false, 'You cannot borrow your own item.');
 }
 
-// ---------- 2. Only one open request per item ----------
+// ---------- 2. Not promised to someone else, and only one open request per item ----------
+$stmt = $pdo->prepare("SELECT COUNT(*) FROM borrow_requests WHERE item_id = ? AND status IN ('accepted','on_loan')");
+$stmt->execute([$itemId]);
+if ((int) $stmt->fetchColumn() > 0) {
+    send_json(409, false, 'Someone else is borrowing this item right now.');
+}
+
 $stmt = $pdo->prepare(
     "SELECT COUNT(*) FROM borrow_requests
      WHERE item_id = ? AND borrower_id = ? AND status IN ('pending','accepted','on_loan')"

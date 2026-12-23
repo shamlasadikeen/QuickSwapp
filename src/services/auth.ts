@@ -1,4 +1,16 @@
-import * as SecureStore from 'expo-secure-store';
+import * as NativeSecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+// Expo Secure Store only works on phones. In a web browser (pressing "w" in
+// the Expo terminal), the login token is kept in the browser's localStorage.
+const SecureStore =
+  Platform.OS === 'web'
+    ? {
+        getItemAsync: async (key: string) => localStorage.getItem(key),
+        setItemAsync: async (key: string, value: string) => localStorage.setItem(key, value),
+        deleteItemAsync: async (key: string) => localStorage.removeItem(key),
+      }
+    : NativeSecureStore;
 
 import { apiRequest } from '@/services/api';
 
