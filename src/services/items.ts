@@ -23,6 +23,7 @@ export type Item = {
   is_mine: boolean;
   image_url: string | null;
   created_at: string;
+  status?: 'available' | 'borrowed'; // only sent by the Saved gadgets list
 };
 
 export async function fetchCategories() {
@@ -190,4 +191,9 @@ export async function sendBorrowRequest(itemId: number, message: string) {
 /** 'like_new' -> "Like new" */
 export function formatCondition(condition: Item['condition']): string {
   return CONDITION_OPTIONS.find((option) => option.value === condition)?.label ?? condition;
+}
+
+/** The gadgets you saved with the heart (Profile -> Saved gadgets). */
+export async function fetchSavedItems() {
+  return apiRequest<{ items: Item[] }>('/favourites/list.php', { token: await getToken() });
 }

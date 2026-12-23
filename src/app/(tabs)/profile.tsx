@@ -18,7 +18,8 @@ import { C, initials, SHADOW } from '@/constants/ui';
 import { logoutUser } from '@/services/auth';
 import { fetchMyProfile, MyProfile } from '@/services/profile';
 
-const MENU: { label: string; icon: IconName; day: string }[] = [
+const MENU: { label: string; icon: IconName; day?: string; href?: '/saved' }[] = [
+  { label: 'Saved gadgets', icon: 'heartOutline', href: '/saved' },
   { label: 'Edit profile', icon: 'edit', day: 'Day 7' },
   { label: 'My listings', icon: 'listings', day: 'Day 7' },
   { label: 'Report a problem', icon: 'flag', day: 'Day 7' },
@@ -125,7 +126,9 @@ export default function ProfileScreen() {
           <TouchableOpacity
             key={entry.label}
             style={styles.menuRow}
-            onPress={() => Alert.alert('Coming soon', `${entry.label} is added on ${entry.day}.`)}
+            onPress={() =>
+              entry.href ? router.push(entry.href) : Alert.alert('Coming soon', `${entry.label} is added on ${entry.day}.`)
+            }
           >
             <Icon name={entry.icon} size={20} color={C.purple} />
             <Text style={styles.menuText}>{entry.label}</Text>

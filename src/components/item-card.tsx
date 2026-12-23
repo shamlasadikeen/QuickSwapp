@@ -26,6 +26,10 @@ export function ItemCard({ item, width, onPress }: Props) {
           <View style={styles.mineTag}>
             <Text style={styles.mineText}>Your item</Text>
           </View>
+        ) : item.status === 'borrowed' ? (
+          <View style={[styles.mineTag, styles.loanTag]}>
+            <Text style={styles.mineText}>On loan</Text>
+          </View>
         ) : null}
       </View>
 
@@ -62,6 +66,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
+  loanTag: { backgroundColor: C.amber },
   mineText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
   title: { fontSize: 13, fontWeight: '800', color: C.text, paddingHorizontal: 2 },
   location: { fontSize: 11, color: C.grey, marginTop: 2, paddingHorizontal: 2 },
