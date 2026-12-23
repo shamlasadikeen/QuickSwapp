@@ -109,3 +109,49 @@ function write_mail_log(string $toEmail, string $subject, string $text): bool
            . str_repeat('-', 60) . "\n";
     return file_put_contents($dir . '/mail.log', $entry, FILE_APPEND) !== false;
 }
+
+/** The 6-digit code email for the Add Item "Verify" step. */
+function send_listing_code_email(string $toEmail, string $username, string $code, string $itemTitle): bool
+{
+    $subject = 'Confirm your QuickSwapp listing';
+    $minutes = VERIFICATION_CODE_MINUTES;
+
+    $text = "Hi $username,\n\n"
+          . "Your code to confirm the listing \"$itemTitle\" is: $code\n"
+          . "It expires in $minutes minutes.\n\n"
+          . "If you did not add this item, you can ignore this email.\n\n"
+          . "Share More. Spend Less. Connect Better.\n";
+
+    $safeName  = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
+    $safeTitle = htmlspecialchars($itemTitle, ENT_QUOTES, 'UTF-8');
+    $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#F2EDFA;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2EDFA;padding:30px 0;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:16px;overflow:hidden;">
+        <tr><td style="background:#5423A5;padding:22px;text-align:center;">
+          <span style="color:#FFFFFF;font-size:26px;font-weight:bold;letter-spacing:1px;">QuickSwapp</span>
+        </td></tr>
+        <tr><td style="padding:30px 32px;color:#29243A;">
+          <p style="font-size:18px;font-weight:bold;margin:0 0 12px;">Confirm your listing</p>
+          <p style="font-size:15px;line-height:22px;margin:0 0 22px;">Hi {$safeName}, enter this code in the app to confirm your item <b>{$safeTitle}</b>:</p>
+          <p style="text-align:center;margin:0 0 22px;">
+            <span style="display:inline-block;background:#F2EDFA;border:2px solid #DDD3EE;border-radius:12px;padding:14px 22px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#5423A5;">{$code}</span>
+          </p>
+          <p style="font-size:13px;color:#716B7D;margin:0 0 6px;">This code expires in {$minutes} minutes.</p>
+          <p style="font-size:13px;color:#716B7D;margin:0;">If you did not add this item, you can ignore this email.</p>
+        </td></tr>
+        <tr><td style="background:#F7F5FF;padding:16px;text-align:center;font-size:12px;color:#9992AA;">
+          Share More. Spend Less. Connect Better.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
+HTML;
+
+    return send_email($toEmail, $subject, $html, $text);
+}

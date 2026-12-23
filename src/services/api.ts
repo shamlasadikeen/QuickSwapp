@@ -14,28 +14,31 @@ export type ApiResult<T> = {
 type RequestOptions = {
   method?: 'GET' | 'POST';
   body?: Record<string, unknown>;
+  form?: FormData;          // for uploads (photos); sent as multipart/form-data
   token?: string | null;
 };
 
 const TIMEOUT_MS = 15000;
+const UPLOAD_TIMEOUT_MS = 90000; // photos can take longer on slow Wi-Fi
 
 /** Call one PHP API file, e.g. apiRequest('/auth/login.php', { method: 'POST', body: {...} }) */
 export async function apiRequest<T = Record<string, unknown>>(
   path: string,
-  { method = 'GET', body, token }: RequestOptions = {},
+  { method = 'GET', body, form, token }: RequestOptions = {},
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), form ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
 
   try {
     const response = await fetch(API_BASE_URL + path, {
-      method,
+      method: form ? 'POST' : method,
       headers: {
         Accept: 'application/json',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      // For uploads, fetch sets the multipart Content-Type itself
+      body: form ?? (body ? JSON.stringify(body) : undefined),
       signal: controller.signal,
     });
 
@@ -54,7 +57,9 @@ export async function apiRequest<T = Record<string, unknown>>(
       data: data as Partial<T>,
       errors,
     };
-  } catch {
+  } catch (error) {
+    // The real reason appears in the VS Code terminal where Expo is running
+    console.warn(`[QuickSwapp] Request to ${path} failed:`, error);
     return failure(
       0,
       "Can't reach the server. Check XAMPP is running and your phone is on the same Wi-Fi as your PC.",

@@ -1,0 +1,5 @@
+# Uploaded item photos. Pictures may be viewed, but nothing here may ever run as code.
+<FilesMatch "\.(php|phtml|phar|php\d|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+Options -ExecCGI -Indexes

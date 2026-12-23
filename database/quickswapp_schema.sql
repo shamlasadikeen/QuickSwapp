@@ -78,7 +78,8 @@ CREATE TABLE campus_locations (
 ) ENGINE=InnoDB;
 
 -- Replace / add your real campus buildings here.
-INSERT INTO campus_locations (name) VALUES ('Turrent Tower');
+INSERT INTO campus_locations (name) VALUES
+    ('Turrent Tower'), ('Library'), ('Main Building'), ('Student Union'), ('Cafeteria');
 
 -- ---------------------------------------------------------------------
 -- 6. ITEMS  (listings)

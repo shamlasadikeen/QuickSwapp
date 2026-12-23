@@ -7,7 +7,6 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { getSavedUser } from '@/services/auth';
 
 const PURPLE = '#5423A5';
-const DARK = '#29243A';
 
 /** The 5 bottom tabs from the Figma: Home, Explore, (+) Add, Activity, Profile. */
 export default function TabsLayout() {
@@ -36,9 +35,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
+        tabBarLabelStyle: styles.tabLabel,
         tabBarActiveTintColor: PURPLE,
-        tabBarInactiveTintColor: DARK,
+        tabBarInactiveTintColor: '#9992AA',
         tabBarStyle: styles.tabBar,
       }}
     >
@@ -47,7 +47,7 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: 'house.fill', android: 'home', web: 'home' }} size={30} tintColor={color} />
+            <SymbolView name={{ ios: 'house.fill', android: 'home', web: 'home' }} size={24} tintColor={color} />
           ),
         }}
       />
@@ -56,7 +56,7 @@ export default function TabsLayout() {
         options={{
           title: 'Explore',
           tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: 'safari', android: 'explore', web: 'explore' }} size={30} tintColor={color} />
+            <SymbolView name={{ ios: 'safari', android: 'explore', web: 'explore' }} size={24} tintColor={color} />
           ),
         }}
       />
@@ -65,8 +65,8 @@ export default function TabsLayout() {
         options={{
           title: 'Add Item',
           // The big purple (+) button in the middle
-          tabBarButton: ({ onPress }) => (
-            <Pressable style={styles.addWrapper} onPress={onPress} accessibilityLabel="Add an item">
+          tabBarButton: () => (
+            <Pressable style={styles.addWrapper} onPress={() => router.push('/add-item')} accessibilityLabel="Add an item">
               <View style={styles.addButton}>
                 <SymbolView name={{ ios: 'plus', android: 'add', web: 'add' }} size={30} tintColor="#FFFFFF" />
               </View>
@@ -92,7 +92,7 @@ export default function TabsLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color }) => (
-            <SymbolView name={{ ios: 'person', android: 'person', web: 'person' }} size={30} tintColor={color} />
+            <SymbolView name={{ ios: 'person', android: 'person', web: 'person' }} size={24} tintColor={color} />
           ),
         }}
       />
@@ -108,11 +108,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#F2EDFA',
   },
   tabBar: {
-    height: 75,
-    paddingTop: 10,
-    backgroundColor: '#F7F5FF',
-    borderTopWidth: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopColor: '#EEE8F7',
     elevation: 8,
+  },
+  tabLabel: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   addWrapper: {
     flex: 1,
@@ -120,15 +122,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#6A3FC9',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    marginTop: -22,
+    backgroundColor: PURPLE,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 4,
-    shadowColor: '#000000',
-    shadowOpacity: 0.2,
+    shadowColor: PURPLE,
+    shadowOpacity: 0.35,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },

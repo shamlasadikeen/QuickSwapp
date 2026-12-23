@@ -1,11 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
-  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -18,22 +15,33 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ItemCard } from '@/components/item-card';
+import { Icon, IconName } from '@/components/ui/icon';
+import { C, greeting, initials, SHADOW } from '@/constants/ui';
+import { getSavedUser, User } from '@/services/auth';
 import { Category, fetchCategories, fetchItems, Item } from '@/services/items';
 
-const PURPLE = '#5423A5';
+type Banner = { tag: string; title: string; button: string; action: 'calculators' | 'add' | 'explore' };
 
-// The 3 banner slides at the top (swipe left/right)
-const BANNERS = [
-  { title: 'Explore Nearby\nItems', button: 'Explore', icon: 'devices', href: '/explore' },
-  { title: 'Got something\nto lend?', button: 'Add Item', icon: 'add_circle', href: '/add' },
-  { title: 'Borrow safely\nwith QR', button: 'My Activity', icon: 'assignment', href: '/activity' },
-] as const;
+// Banner slides at the top (swipe left/right) - student-life messages
+const BANNERS: Banner[] = [
+  { tag: 'EXAM SEASON', title: 'Borrow a calculator\nfor your exam', button: 'See calculators', action: 'calculators' },
+  { tag: 'GOT A SPARE CHARGER?', title: 'Lend it to a\nclassmate today', button: 'Add Item', action: 'add' },
+  { tag: 'SAFE HANDOVERS', title: 'Meet on campus,\nscan the QR code', button: 'Explore campus', action: 'explore' },
+];
+
+const QUICK_ACTIONS: { label: string; icon: IconName; action: 'explore' | 'add' | 'scan' }[] = [
+  { label: 'Borrow', icon: 'borrow', action: 'explore' },
+  { label: 'Lend', icon: 'lend', action: 'add' },
+  { label: 'Scan QR', icon: 'qr', action: 'scan' },
+];
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const bannerWidth = width - 40;
+  const cardWidth = (width - 40 - 12) / 2; // 2 cards per row
 
+  const [user, setUser] = useState<User | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null); // null = All
   const [search, setSearch] = useState('');
@@ -44,8 +52,9 @@ export default function HomeScreen() {
   const [error, setError] = useState('');
   const [bannerIndex, setBannerIndex] = useState(0);
 
-  // Load the category chips once
+  // Who is signed in (for the greeting) + the category chips
   useEffect(() => {
+    getSavedUser().then(setUser);
     fetchCategories().then((result) => {
       if (result.ok && result.data.categories) setCategories(result.data.categories);
     });
@@ -76,45 +85,59 @@ export default function HomeScreen() {
     }, [loadItems]),
   );
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadItems();
+  const chooseCategory = (categoryId: number | null) => {
+    setLoading(true);
+    setSelectedCategory(categoryId);
   };
 
-  const comingSoon = (feature: string) => Alert.alert('Coming soon', `${feature} will be added in a later phase.`);
+  const runAction = (action: Banner['action'] | 'scan') => {
+    if (action === 'add') router.push('/add-item');
+    else if (action === 'explore') router.navigate('/explore');
+    else if (action === 'scan') Alert.alert('Coming soon', 'Scanning the QR code at handover is added on Day 3.');
+    else {
+      const calculators = categories.find((c) => c.name === 'Calculators');
+      if (calculators) chooseCategory(calculators.category_id);
+    }
+  };
 
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 30 }}
+      contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 30 }}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[PURPLE]} />}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadItems(); }} colors={[C.purple]} />
+      }
     >
-      {/* ---------- Header: logo + bell ---------- */}
+      {/* ---------- Greeting + bell + avatar ---------- */}
       <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <Image source={require('../../../assets/images/logo.png')} style={styles.logo} resizeMode="contain" />
-          <Text style={styles.brand}>QuickSwapp</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.greeting}>{greeting()}</Text>
+          <Text style={styles.name} numberOfLines={1}>{user?.username ?? ' '}</Text>
         </View>
-        <TouchableOpacity onPress={() => comingSoon('Notifications')} accessibilityLabel="Notifications">
-          <SymbolView name={{ ios: 'bell', android: 'notifications', web: 'notifications' }} size={30} tintColor="#29243A" />
+        <TouchableOpacity
+          style={styles.bell}
+          accessibilityLabel="Notifications"
+          onPress={() => Alert.alert('Coming soon', 'Notifications are added on Day 7.')}
+        >
+          <Icon name="bell" size={22} color={C.text} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.avatar} accessibilityLabel="Profile" onPress={() => router.navigate('/profile')}>
+          <Text style={styles.avatarText}>{initials(user?.username ?? '')}</Text>
         </TouchableOpacity>
       </View>
 
-      {/* ---------- Search bar ---------- */}
+      {/* ---------- Search ---------- */}
       <View style={styles.searchBar}>
-        <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={24} tintColor="#29243A" />
+        <Icon name="search" size={20} color={C.greyLight} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search here..."
-          placeholderTextColor="#6F6A7D"
+          placeholder="Need a charger before your lecture?"
+          placeholderTextColor={C.greyLight}
           value={search}
           onChangeText={setSearch}
           returnKeyType="search"
         />
-        <TouchableOpacity onPress={() => comingSoon('Filters')} accessibilityLabel="Filters">
-          <SymbolView name={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} size={24} tintColor="#29243A" />
-        </TouchableOpacity>
       </View>
 
       {/* ---------- Banner slides ---------- */}
@@ -126,36 +149,49 @@ export default function HomeScreen() {
         onMomentumScrollEnd={(e) => setBannerIndex(Math.round(e.nativeEvent.contentOffset.x / bannerWidth))}
       >
         {BANNERS.map((banner) => (
-          <View key={banner.title} style={[styles.banner, { width: bannerWidth }]}>
-            <View style={styles.bannerTextBox}>
-              <Text style={styles.bannerTitle}>{banner.title}</Text>
-              <TouchableOpacity style={styles.bannerButton} onPress={() => router.navigate(banner.href)}>
-                <Text style={styles.bannerButtonText}>{banner.button}</Text>
-              </TouchableOpacity>
-            </View>
-            <SymbolView name={{ ios: 'laptopcomputer.and.iphone', android: banner.icon, web: banner.icon }} size={90} tintColor="#FFFFFF" />
+          <View key={banner.tag} style={[styles.banner, { width: bannerWidth }]}>
+            <View style={styles.bannerCircle} />
+            <Text style={styles.bannerTag}>{banner.tag}</Text>
+            <Text style={styles.bannerTitle}>{banner.title}</Text>
+            <TouchableOpacity style={styles.bannerButton} onPress={() => runAction(banner.action)}>
+              <Text style={styles.bannerButtonText}>{banner.button}</Text>
+            </TouchableOpacity>
           </View>
         ))}
       </ScrollView>
       <View style={styles.dots}>
         {BANNERS.map((banner, i) => (
-          <View key={banner.title} style={[styles.dot, i === bannerIndex ? styles.dotActive : null]} />
+          <View key={banner.tag} style={[styles.dot, i === bannerIndex ? styles.dotActive : null]} />
         ))}
       </View>
 
-      {/* ---------- Recommended + category chips ---------- */}
-      <Text style={styles.sectionTitle}>Recommended For you</Text>
+      {/* ---------- Quick actions ---------- */}
+      <View style={styles.quickRow}>
+        {QUICK_ACTIONS.map((quick) => (
+          <TouchableOpacity key={quick.label} style={styles.quickCard} onPress={() => runAction(quick.action)}>
+            <View style={styles.quickIcon}>
+              <Icon name={quick.icon} size={22} color={C.purple} />
+            </View>
+            <Text style={styles.quickLabel}>{quick.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* ---------- Lecture essentials: chips + grid ---------- */}
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>Lecture essentials</Text>
+        <TouchableOpacity onPress={() => router.navigate('/explore')}>
+          <Text style={styles.seeAll}>See all</Text>
+        </TouchableOpacity>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {[{ category_id: 0, name: 'All Products' }, ...categories].map((category) => {
+        {[{ category_id: 0, name: 'All' }, ...categories].map((category) => {
           const active = (selectedCategory ?? 0) === category.category_id;
           return (
             <TouchableOpacity
               key={category.category_id}
               style={[styles.chip, active ? styles.chipActive : null]}
-              onPress={() => {
-                setLoading(true);
-                setSelectedCategory(category.category_id || null);
-              }}
+              onPress={() => chooseCategory(category.category_id || null)}
             >
               <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{category.name}</Text>
             </TouchableOpacity>
@@ -163,9 +199,8 @@ export default function HomeScreen() {
         })}
       </ScrollView>
 
-      {/* ---------- Item cards ---------- */}
       {loading ? (
-        <ActivityIndicator style={styles.stateBox} size="large" color={PURPLE} />
+        <ActivityIndicator style={styles.stateBox} size="large" color={C.purple} />
       ) : error ? (
         <View style={styles.stateBox}>
           <Text style={styles.stateText}>{error}</Text>
@@ -176,172 +211,137 @@ export default function HomeScreen() {
       ) : items.length === 0 ? (
         <View style={styles.stateBox}>
           <Text style={styles.stateText}>
-            {debouncedSearch ? `No items match "${debouncedSearch}".` : 'No items here yet. Be the first to add one!'}
+            {debouncedSearch ? `No gadgets match "${debouncedSearch}".` : 'No gadgets here yet. Be the first to lend one!'}
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={items}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => String(item.item_id)}
-          contentContainerStyle={styles.itemsRow}
-          renderItem={({ item }) => (
+        <View style={styles.grid}>
+          {items.map((item) => (
             <ItemCard
+              key={item.item_id}
               item={item}
-              onPress={() => comingSoon('Item details')}
-              onRequest={() => comingSoon('Requesting items')}
+              width={cardWidth}
+              onPress={() => router.push({ pathname: '/item/[id]', params: { id: String(item.item_id) } })}
             />
-          )}
-        />
+          ))}
+        </View>
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F2EDFA',
-  },
-  header: {
-    flexDirection: 'row',
+  container: { flex: 1, backgroundColor: C.bg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 },
+  greeting: { fontSize: 13, color: C.grey },
+  name: { fontSize: 24, fontWeight: '800', color: C.text },
+  bell: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: C.card,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    marginBottom: 16,
+    justifyContent: 'center',
   },
-  brandRow: {
-    flexDirection: 'row',
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: C.purple,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  logo: {
-    width: 46,
-    height: 46,
-  },
-  brand: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: PURPLE,
-    marginLeft: 4,
-  },
+  avatarText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#DCDCDC',
-    borderRadius: 14,
-    height: 50,
+    backgroundColor: C.card,
+    borderRadius: 16,
+    height: 48,
     paddingHorizontal: 14,
     marginHorizontal: 20,
-    marginBottom: 18,
+    marginTop: 14,
+    ...SHADOW,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: '#29243A',
-    marginHorizontal: 10,
-  },
-  bannerScroll: {
-    marginHorizontal: 20,
-  },
+  searchInput: { flex: 1, fontSize: 14, color: C.text, marginLeft: 10 },
+  bannerScroll: { marginHorizontal: 20, marginTop: 14 },
   banner: {
-    height: 125,
-    backgroundColor: '#B79AF0',
-    borderRadius: 10,
+    backgroundColor: C.purple,
+    borderRadius: 18,
+    padding: 16,
+    overflow: 'hidden',
+  },
+  bannerCircle: {
+    position: 'absolute',
+    right: -14,
+    top: 8,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  bannerTag: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  bannerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', marginTop: 4 },
+  bannerButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginTop: 10,
+  },
+  bannerButtonText: { color: C.purple, fontSize: 12, fontWeight: '800' },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.border },
+  dotActive: { width: 20, backgroundColor: C.purple },
+  quickRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginTop: 14 },
+  quickCard: {
+    flex: 1,
+    backgroundColor: C.card,
+    borderRadius: 18,
+    paddingVertical: 12,
+    alignItems: 'center',
+    ...SHADOW,
+  },
+  quickIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: C.purpleSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickLabel: { fontSize: 12, fontWeight: '700', color: C.text, marginTop: 6 },
+  sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-  },
-  bannerTextBox: {
-    flex: 1,
-  },
-  bannerTitle: {
-    fontSize: 21,
-    fontWeight: 'bold',
-    color: '#29243A',
-    marginBottom: 10,
-  },
-  bannerButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: PURPLE,
-    borderRadius: 14,
-    paddingHorizontal: 18,
-    paddingVertical: 5,
-  },
-  bannerButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  dots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 12,
-    marginBottom: 18,
-  },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#D9D9D9',
-  },
-  dotActive: {
-    backgroundColor: PURPLE,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#29243A',
     paddingHorizontal: 20,
-    marginBottom: 12,
+    marginTop: 20,
   },
-  chipsRow: {
-    paddingHorizontal: 20,
-    gap: 10,
-    marginBottom: 16,
-  },
+  sectionTitle: { fontSize: 18, fontWeight: '800', color: C.text },
+  seeAll: { fontSize: 13, fontWeight: '700', color: C.purple },
+  chipsRow: { paddingHorizontal: 20, gap: 8, marginTop: 10, marginBottom: 14 },
   chip: {
-    backgroundColor: '#C9B5F2',
-    borderRadius: 14,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 20,
     paddingHorizontal: 14,
-    paddingVertical: 5,
+    paddingVertical: 7,
   },
-  chipActive: {
-    backgroundColor: PURPLE,
-  },
-  chipText: {
-    color: PURPLE,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-  },
-  itemsRow: {
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-  },
-  stateBox: {
-    alignItems: 'center',
-    paddingHorizontal: 30,
-    paddingVertical: 40,
-  },
-  stateText: {
-    color: '#716B7D',
-    fontSize: 14,
-    textAlign: 'center',
-  },
+  chipActive: { backgroundColor: C.purple, borderColor: C.purple },
+  chipText: { color: C.purple, fontSize: 12, fontWeight: '700' },
+  chipTextActive: { color: '#FFFFFF' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 20 },
+  stateBox: { alignItems: 'center', paddingHorizontal: 30, paddingVertical: 40 },
+  stateText: { color: C.grey, fontSize: 14, textAlign: 'center' },
   retryButton: {
     marginTop: 12,
-    backgroundColor: PURPLE,
+    backgroundColor: C.purple,
     borderRadius: 12,
     paddingHorizontal: 18,
     paddingVertical: 8,
   },
-  retryText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
+  retryText: { color: '#FFFFFF', fontWeight: 'bold' },
 });

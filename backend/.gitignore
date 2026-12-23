@@ -1,2 +1,6 @@
 config.php
 logs/
+
+# Item photos uploaded by students (not code, too big for GitHub)
+uploads/*
+!uploads/.htaccess
