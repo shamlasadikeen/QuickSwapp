@@ -15,12 +15,21 @@ export type BorrowRequest = {
   due_at: string | null;
   returned_at: string | null;
   due_in_seconds: number | null; // worked out by the server
+  return_condition: ReturnCondition | null;
+  returned_on_time: boolean | null;
   item: { item_id: number; title: string; location: string; image_url: string | null };
   owner: { user_id: number; username: string };
   borrower: { user_id: number; username: string; full_name: string | null; course: string | null };
 };
 
 export type Role = 'borrowing' | 'lending';
+export type ReturnCondition = 'same' | 'minor_wear' | 'damaged';
+
+export const RETURN_CONDITIONS: { value: ReturnCondition; label: string }[] = [
+  { value: 'same', label: 'Same as before' },
+  { value: 'minor_wear', label: 'Minor wear' },
+  { value: 'damaged', label: 'Damaged' },
+];
 
 /** Requests you sent ('borrowing') or requests for your items ('lending'). */
 export async function fetchRequests(role: Role) {
@@ -65,4 +74,30 @@ export function formatTimeLeft(seconds: number): string {
 export function dueClockTime(secondsFromNow: number): string {
   const due = new Date(Date.now() + secondsFromNow * 1000);
   return `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}`;
+}
+
+/** The lender confirms the gadget came back. */
+export async function confirmReturn(
+  requestId: number,
+  condition: ReturnCondition,
+  deposit: 'refund' | 'keep',
+  report?: { details: string },
+) {
+  return apiRequest<{ on_time: boolean; minutes_late: number; deposit_status: string; errors: Record<string, string> }>(
+    '/requests/return.php',
+    {
+      method: 'POST',
+      body: { request_id: requestId, condition, deposit, report: !!report, report_details: report?.details ?? '' },
+      token: await getToken(),
+    },
+  );
+}
+
+/** The gadget was never given back: closes the loan, keeps the deposit, reports the borrower. */
+export async function reportNotReturned(requestId: number, details: string) {
+  return apiRequest<{ deposit_status: string; errors: Record<string, string> }>('/requests/not-returned.php', {
+    method: 'POST',
+    body: { request_id: requestId, details },
+    token: await getToken(),
+  });
 }

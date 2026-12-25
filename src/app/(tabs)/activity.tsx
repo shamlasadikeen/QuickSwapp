@@ -3,14 +3,15 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  Modal,
+  KeyboardAvoidingView,
   Platform,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -18,12 +19,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { QRCode } from '@/components/qr-code';
 import { Badge } from '@/components/ui/badge';
+import { askToConfirm, showMessage } from '@/components/ui/dialogs';
 import { Icon } from '@/components/ui/icon';
 import { C, initials, SHADOW } from '@/constants/ui';
 import { formatDuration } from '@/services/items';
 import {
   BorrowRequest,
   cancelRequest,
+  confirmReturn,
+  reportNotReturned,
+  RETURN_CONDITIONS,
+  ReturnCondition,
   dueClockTime,
   fetchRequests,
   formatTimeLeft,
@@ -38,6 +44,7 @@ const STATUS_BADGE: Record<string, { label: string; tone: 'green' | 'purple' | '
   returned: { label: 'Returned', tone: 'green' },
   rejected: { label: 'Declined', tone: 'grey' },
   cancelled: { label: 'Cancelled', tone: 'grey' },
+  lost: { label: 'Not returned', tone: 'amber' },
 };
 
 export default function ActivityScreen() {
@@ -49,6 +56,7 @@ export default function ActivityScreen() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [qrFor, setQrFor] = useState<BorrowRequest | null>(null);
+  const [returnFor, setReturnFor] = useState<BorrowRequest | null>(null);
   const [, setTick] = useState(0);
 
   const load = useCallback(async () => {
@@ -87,7 +95,7 @@ export default function ActivityScreen() {
     setBusyId(request.request_id);
     const result = await respondToRequest(request.request_id, action);
     setBusyId(null);
-    Alert.alert(result.ok ? (action === 'accept' ? 'Request accepted' : 'Request declined') : 'Something went wrong', result.message);
+    showMessage(result.ok ? (action === 'accept' ? 'Request accepted' : 'Request declined') : 'Something went wrong', result.message);
     load();
   };
 
@@ -104,7 +112,7 @@ export default function ActivityScreen() {
       setBusyId(request.request_id);
       const result = await cancelRequest(request.request_id);
       setBusyId(null);
-      if (!result.ok) Alert.alert('Something went wrong', result.message);
+      if (!result.ok) showMessage('Something went wrong', result.message);
       load();
     });
 
@@ -164,6 +172,7 @@ export default function ActivityScreen() {
               onDecline={() => confirmDecline(r)}
               onCancel={() => confirmCancel(r)}
               onShowQr={() => setQrFor(r)}
+              onConfirmReturn={() => setReturnFor(r)}
             />
           ))}
 
@@ -198,7 +207,236 @@ export default function ActivityScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* ---------- Lender confirms the return ---------- */}
+      <ReturnSheet
+        request={returnFor}
+        onClose={() => setReturnFor(null)}
+        onDone={() => {
+          setReturnFor(null);
+          load();
+        }}
+      />
     </View>
+  );
+}
+
+/** Sheet where the lender records the condition and refunds or keeps the deposit. */
+function ReturnSheet({ request, onClose, onDone }: { request: BorrowRequest | null; onClose: () => void; onDone: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [condition, setCondition] = useState<ReturnCondition | null>(null);
+  const [deposit, setDeposit] = useState<'refund' | 'keep'>('refund');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [mode, setMode] = useState<'return' | 'lost'>('return');
+  const [reportIt, setReportIt] = useState(false);
+  const [details, setDetails] = useState('');
+
+  // Start fresh each time the sheet opens
+  useEffect(() => {
+    setCondition(null);
+    setDeposit('refund');
+    setError('');
+    setMode('return');
+    setReportIt(false);
+    setDetails('');
+  }, [request?.request_id]);
+
+  if (!request) return null;
+
+  const late = request.due_in_seconds !== null && request.due_in_seconds < 0;
+  const canKeep = condition === 'damaged' || late;
+  const hasDeposit = request.deposit_amount > 0;
+
+  const chooseCondition = (value: ReturnCondition) => {
+    setCondition(value);
+    if (value !== 'damaged' && !late) setDeposit('refund');
+    if (value !== 'damaged') setReportIt(false);
+    setError('');
+  };
+
+  const submit = async () => {
+    if (!condition) {
+      setError('Choose the condition the gadget came back in.');
+      return;
+    }
+    if (reportIt && details.trim().length < 10) {
+      setError('Describe the damage in a few words (at least 10 characters).');
+      return;
+    }
+    setSaving(true);
+    const result = await confirmReturn(request.request_id, condition, deposit, reportIt ? { details: details.trim() } : undefined);
+    setSaving(false);
+    if (!result.ok) {
+      const e = result.data.errors;
+      setError(e?.deposit || e?.condition || e?.report_details || e?.report || result.message);
+      return;
+    }
+    const keptOrRefunded = result.data.deposit_status === 'kept' ? 'You kept the deposit.' : hasDeposit ? 'Please refund the deposit now.' : '';
+    const reported = reportIt ? ' Your report was sent to QuickSwapp.' : '';
+    showMessage('Return confirmed', `${request.item.title} is available again on QuickSwapp. ${keptOrRefunded}${reported}`.trim());
+    onDone();
+  };
+
+  const submitLost = () => {
+    if (details.trim().length < 10) {
+      setError('Say briefly what happened (at least 10 characters).');
+      return;
+    }
+    askToConfirm(
+      'Report as not returned?',
+      `The loan will be closed${hasDeposit ? ', you keep the deposit' : ''} and ${request.borrower.username} will be reported to QuickSwapp.`,
+      'Report',
+      async () => {
+        setSaving(true);
+        const result = await reportNotReturned(request.request_id, details.trim());
+        setSaving(false);
+        if (!result.ok) {
+          setError(result.data.errors?.details || result.message);
+          return;
+        }
+        showMessage(
+          'Reported',
+          `The loan is closed${hasDeposit ? ' and the deposit is yours' : ''}. ${request.item.title} is paused in My listings. QuickSwapp will review the report.`,
+        );
+        onDone();
+      },
+    );
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={() => {
+      if (!saving) onClose();
+    }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Pressable style={styles.sheetBackdrop} onPress={() => !saving && onClose()} />
+      <ScrollView style={styles.sheetScroll} bounces={false} keyboardShouldPersistTaps="handled">
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
+        <View style={styles.sheetHandle} />
+        <Text style={styles.sheetTitle}>{mode === 'return' ? 'Confirm return' : 'Not returned'}</Text>
+        <Text style={styles.sheetSub}>
+          {mode === 'return'
+            ? `${request.borrower.username} is returning your ${request.item.title}.`
+            : `${request.borrower.username} hasn’t given back your ${request.item.title}.`}
+        </Text>
+
+        {mode === 'lost' ? (
+          <>
+            <View style={styles.lostBox}>
+              <Text style={styles.lostLine}>• The loan is closed as <Text style={{ fontWeight: '800' }}>not returned</Text>.</Text>
+              {hasDeposit ? (
+                <Text style={styles.lostLine}>• You keep the Rs. {request.deposit_amount.toLocaleString()} deposit.</Text>
+              ) : null}
+              <Text style={styles.lostLine}>• {request.borrower.username} is reported to QuickSwapp for review.</Text>
+              <Text style={styles.lostLine}>• The gadget is paused. If it turns up, make it available again in My listings.</Text>
+            </View>
+            <Text style={styles.sheetLabel}>What happened?</Text>
+            <TextInput
+              style={styles.input}
+              value={details}
+              onChangeText={(t) => { setDetails(t); setError(''); }}
+              placeholder="e.g. Didn't return it and stopped replying"
+              placeholderTextColor={C.greyLight}
+              multiline
+              maxLength={1000}
+            />
+            <Text style={styles.sheetHint}>Try contacting the student first. Meet only in public places on campus.</Text>
+            {error ? <Text style={styles.sheetError}>{error}</Text> : null}
+            <TouchableOpacity style={[styles.button, styles.buttonDanger, styles.sheetButton]} onPress={submitLost} disabled={saving}>
+              {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonPrimaryText}>Report not returned</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.sheetCancel} onPress={() => { setMode('return'); setError(''); }} disabled={saving}>
+              <Text style={styles.buttonSoftText}>Back</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+        <>
+
+        <View style={[styles.due, late && styles.dueLate, { marginTop: 14 }]}>
+          <Icon name="hourglass" size={16} color={late ? C.red : C.green} />
+          <Text style={[styles.dueText, { color: late ? C.red : C.green }]}>
+            {late && request.due_in_seconds !== null
+              ? `Returned ${formatTimeLeft(request.due_in_seconds).replace(' late', '')} late`
+              : 'Returned on time'}
+          </Text>
+        </View>
+
+        <Text style={styles.sheetLabel}>What condition is it in?</Text>
+        <View style={styles.choiceRow}>
+          {RETURN_CONDITIONS.map((c) => (
+            <TouchableOpacity
+              key={c.value}
+              style={[styles.choice, condition === c.value && (c.value === 'damaged' ? styles.choiceBad : styles.choiceOn)]}
+              onPress={() => chooseCondition(c.value)}
+            >
+              <Text style={[styles.choiceText, condition === c.value && styles.choiceTextOn]}>{c.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {hasDeposit ? (
+          <>
+            <Text style={styles.sheetLabel}>Deposit · Rs. {request.deposit_amount.toLocaleString()}</Text>
+            <View style={styles.choiceRow}>
+              <TouchableOpacity style={[styles.choice, deposit === 'refund' && styles.choiceOn]} onPress={() => setDeposit('refund')}>
+                <Text style={[styles.choiceText, deposit === 'refund' && styles.choiceTextOn]}>Refund it</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.choice, deposit === 'keep' && styles.choiceBad, !canKeep && styles.choiceDisabled]}
+                disabled={!canKeep}
+                onPress={() => setDeposit('keep')}
+              >
+                <Text style={[styles.choiceText, deposit === 'keep' && styles.choiceTextOn]}>Keep it</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.sheetHint}>
+              {canKeep
+                ? 'You may keep the deposit because the gadget came back damaged or late.'
+                : 'Returned on time and not damaged, so the deposit is refunded.'}
+            </Text>
+          </>
+        ) : null}
+
+        {condition === 'damaged' ? (
+          <>
+            <TouchableOpacity style={styles.checkRow} onPress={() => { setReportIt(!reportIt); setError(''); }}>
+              <View style={[styles.checkbox, reportIt && styles.checkboxOn]}>
+                {reportIt ? <Icon name="check" size={16} color="#FFFFFF" /> : null}
+              </View>
+              <Text style={styles.checkText}>Report {request.borrower.username} to QuickSwapp</Text>
+            </TouchableOpacity>
+            {reportIt ? (
+              <TextInput
+                style={styles.input}
+                value={details}
+                onChangeText={(t) => { setDetails(t); setError(''); }}
+                placeholder="Describe the damage, e.g. cable cut near the plug"
+                placeholderTextColor={C.greyLight}
+                multiline
+                maxLength={1000}
+              />
+            ) : null}
+          </>
+        ) : null}
+
+        {error ? <Text style={styles.sheetError}>{error}</Text> : null}
+
+        <TouchableOpacity style={[styles.button, styles.buttonPrimary, styles.sheetButton]} onPress={submit} disabled={saving}>
+          {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonPrimaryText}>Confirm return</Text>}
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.lostLink} onPress={() => { setMode('lost'); setError(''); }} disabled={saving}>
+          <Icon name="flag" size={16} color={C.red} />
+          <Text style={styles.lostLinkText}>Gadget not returned or lost?</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.sheetCancel} onPress={onClose} disabled={saving}>
+          <Text style={styles.buttonSoftText}>Not yet</Text>
+        </TouchableOpacity>
+        </>
+        )}
+      </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
@@ -207,17 +445,6 @@ export default function ActivityScreen() {
  * In a web browser, pop-ups with buttons don't work, so the browser's own
  * OK / Cancel box is used instead.
  */
-function askToConfirm(title: string, message: string, confirmText: string, onConfirm: () => void) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
-  Alert.alert(title, message, [
-    { text: 'Keep it', style: 'cancel' },
-    { text: confirmText, style: 'destructive', onPress: onConfirm },
-  ]);
-}
-
 type CardProps = {
   request: BorrowRequest;
   role: Role;
@@ -226,9 +453,10 @@ type CardProps = {
   onDecline?: () => void;
   onCancel?: () => void;
   onShowQr?: () => void;
+  onConfirmReturn?: () => void;
 };
 
-function RequestCard({ request: r, role, busy, onAccept, onDecline, onCancel, onShowQr }: CardProps) {
+function RequestCard({ request: r, role, busy, onAccept, onDecline, onCancel, onShowQr, onConfirmReturn }: CardProps) {
   const badge = STATUS_BADGE[r.status] ?? { label: r.status, tone: 'grey' as const };
   const other = role === 'borrowing' ? `from ${r.owner.username}` : `${r.borrower.full_name || r.borrower.username} wants it`;
   const isOpen = ['pending', 'accepted', 'on_loan'].includes(r.status);
@@ -275,6 +503,19 @@ function RequestCard({ request: r, role, busy, onAccept, onDecline, onCancel, on
         </View>
       ) : null}
 
+      {r.status === 'returned' ? (
+        <View style={styles.result}>
+          <Badge label={r.returned_on_time ? 'On time' : 'Late'} tone={r.returned_on_time ? 'green' : 'amber'} />
+          <Badge
+            label={RETURN_CONDITIONS.find((c) => c.value === r.return_condition)?.label ?? 'Returned'}
+            tone={r.return_condition === 'damaged' ? 'amber' : 'purple'}
+          />
+          {r.deposit_amount > 0 ? (
+            <Badge label={r.deposit_status === 'kept' ? 'Deposit kept' : 'Deposit refunded'} tone={r.deposit_status === 'kept' ? 'amber' : 'green'} />
+          ) : null}
+        </View>
+      ) : null}
+
       {/* ---------- Buttons ---------- */}
       {busy ? <ActivityIndicator style={{ marginTop: 12 }} color={C.purple} /> : null}
 
@@ -306,6 +547,15 @@ function RequestCard({ request: r, role, busy, onAccept, onDecline, onCancel, on
           <TouchableOpacity style={[styles.button, styles.buttonPrimary, { flex: 2 }]} onPress={onShowQr}>
             <Icon name="qr" size={18} color="#FFFFFF" />
             <Text style={styles.buttonPrimaryText}>Show QR code</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {!busy && role === 'lending' && r.status === 'on_loan' ? (
+        <View style={styles.buttons}>
+          <TouchableOpacity style={[styles.button, styles.buttonPrimary]} onPress={onConfirmReturn}>
+            <Icon name="check" size={18} color="#FFFFFF" />
+            <Text style={styles.buttonPrimaryText}>Confirm return</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -372,4 +622,36 @@ const styles = StyleSheet.create({
   qrDeposit: { marginTop: 12, color: C.amber, fontWeight: '800' },
   qrClose: { marginTop: 16, backgroundColor: C.purple, borderRadius: 14, paddingVertical: 12, alignSelf: 'stretch', alignItems: 'center' },
   qrCloseText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+  result: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(41,36,58,0.5)' },
+  sheetScroll: { flexGrow: 0, maxHeight: '88%', backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingTop: 10 },
+  sheetHandle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.border, marginBottom: 14 },
+  sheetTitle: { fontSize: 22, fontWeight: '800', color: C.text },
+  sheetSub: { color: C.grey, marginTop: 4 },
+  sheetLabel: { fontWeight: '800', color: C.text, marginTop: 18, marginBottom: 8 },
+  sheetHint: { color: C.grey, fontSize: 12, marginTop: 8, lineHeight: 17 },
+  sheetError: { color: C.red, marginTop: 12, fontWeight: '600' },
+  sheetButton: { flex: 0, marginTop: 20, paddingVertical: 15 },
+  sheetCancel: { alignItems: 'center', paddingVertical: 14 },
+  choiceRow: { flexDirection: 'row', gap: 8 },
+  choice: { flex: 1, paddingVertical: 12, borderRadius: 14, borderWidth: 1.5, borderColor: C.border, alignItems: 'center' },
+  choiceOn: { backgroundColor: C.purple, borderColor: C.purple },
+  choiceBad: { backgroundColor: C.red, borderColor: C.red },
+  choiceDisabled: { opacity: 0.4 },
+  choiceText: { color: C.text, fontWeight: '700', fontSize: 13 },
+  choiceTextOn: { color: '#FFFFFF' },
+  buttonDanger: { backgroundColor: C.red },
+  input: {
+    borderWidth: 1.5, borderColor: C.border, borderRadius: 14, padding: 12, minHeight: 70,
+    color: C.text, textAlignVertical: 'top', marginTop: 4,
+  },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, marginBottom: 6 },
+  checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: C.red, alignItems: 'center', justifyContent: 'center' },
+  checkboxOn: { backgroundColor: C.red },
+  checkText: { color: C.text, fontWeight: '700' },
+  lostBox: { backgroundColor: '#FDEAEA', borderRadius: 14, padding: 12, marginTop: 14, gap: 4 },
+  lostLine: { color: C.text, fontSize: 13, lineHeight: 19 },
+  lostLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 14 },
+  lostLinkText: { color: C.red, fontWeight: '700' },
 });

@@ -152,7 +152,7 @@ export async function publishItem(itemId: number) {
 // Item Details, favourites and borrow requests (Day 2)
 // =====================================================================
 
-export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'on_loan' | 'returned';
+export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'on_loan' | 'returned' | 'lost';
 
 export type ItemDetail = Omit<Item, 'owner' | 'image_url' | 'is_borrowable' | 'is_swappable'> & {
   status: 'pending' | 'available' | 'borrowed' | 'swapped' | 'hidden';
@@ -196,4 +196,32 @@ export function formatCondition(condition: Item['condition']): string {
 /** The gadgets you saved with the heart (Profile -> Saved gadgets). */
 export async function fetchSavedItems() {
   return apiRequest<{ items: Item[] }>('/favourites/list.php', { token: await getToken() });
+}
+
+// ---------- My listings (Profile -> My listings) ----------
+
+export type MyListing = {
+  item_id: number;
+  title: string;
+  status: 'pending' | 'available' | 'borrowed' | 'hidden';
+  deposit_amount: number;
+  lend_minutes: number;
+  location: string;
+  image_url: string | null;
+  pending_requests: number;
+  active_status: 'accepted' | 'on_loan' | null;
+  times_lent: number;
+};
+
+export async function fetchMyListings() {
+  return apiRequest<{ items: MyListing[] }>('/items/mine.php', { token: await getToken() });
+}
+
+/** pause = hide from Home, resume = show again, delete = remove the listing */
+export async function manageListing(itemId: number, action: 'pause' | 'resume' | 'delete') {
+  return apiRequest<{ status: string }>('/items/manage.php', {
+    method: 'POST',
+    body: { item_id: itemId, action },
+    token: await getToken(),
+  });
 }

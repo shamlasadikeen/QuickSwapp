@@ -24,6 +24,7 @@ function request_select_sql(): string
                    br.qr_token, br.deposit_status, br.return_condition,
                    br.created_at, br.handed_over_at, br.due_at, br.returned_at,
                    TIMESTAMPDIFF(SECOND, NOW(), br.due_at) AS due_in_seconds,
+                   (br.returned_at <= br.due_at) AS returned_on_time,
                    i.item_id, i.title, i.owner_id, i.location_note,
                    l.name AS location_name,
                    (SELECT im.image_url FROM item_images im WHERE im.item_id = i.item_id
@@ -55,6 +56,8 @@ function format_request(array $row, bool $isBorrower): array
         'due_at'         => $row['due_at'],
         'returned_at'    => $row['returned_at'],
         'due_in_seconds' => $row['due_in_seconds'] !== null ? (int) $row['due_in_seconds'] : null,
+        'return_condition' => $row['return_condition'],
+        'returned_on_time' => $row['returned_on_time'] !== null ? (bool) $row['returned_on_time'] : null,
         'item'           => [
             'item_id'   => (int) $row['item_id'],
             'title'     => $row['title'],

@@ -19,6 +19,7 @@ import { Icon, IconName } from '@/components/ui/icon';
 import { C, greeting, initials, SHADOW } from '@/constants/ui';
 import { getSavedUser, User } from '@/services/auth';
 import { Category, fetchCategories, fetchItems, Item } from '@/services/items';
+import { BorrowRequest, dueClockTime, fetchRequests, formatTimeLeft } from '@/services/requests';
 
 type Banner = { tag: string; title: string; button: string; action: 'calculators' | 'add' | 'explore' };
 
@@ -51,6 +52,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [bannerIndex, setBannerIndex] = useState(0);
+  const [loan, setLoan] = useState<BorrowRequest | null>(null); // gadget you must return next
 
   // Who is signed in (for the greeting) + the category chips
   useEffect(() => {
@@ -83,6 +85,18 @@ export default function HomeScreen() {
     useCallback(() => {
       loadItems();
     }, [loadItems]),
+  );
+
+  // "Return due" card: the gadget you are borrowing that is due back soonest
+  useFocusEffect(
+    useCallback(() => {
+      fetchRequests('borrowing').then((result) => {
+        const loans = (result.data.requests ?? [])
+          .filter((r) => r.status === 'on_loan' && r.due_in_seconds !== null)
+          .sort((a, b) => (a.due_in_seconds ?? 0) - (b.due_in_seconds ?? 0));
+        setLoan(loans[0] ?? null);
+      });
+    }, []),
   );
 
   const chooseCategory = (categoryId: number | null) => {
@@ -176,6 +190,27 @@ export default function HomeScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* ---------- Return due ---------- */}
+      {loan && loan.due_in_seconds !== null ? (
+        <TouchableOpacity
+          style={[styles.dueCard, loan.due_in_seconds < 0 && styles.dueCardLate]}
+          onPress={() => router.navigate('/activity')}
+        >
+          <View style={[styles.dueIcon, loan.due_in_seconds < 0 && { backgroundColor: '#FDEAEA' }]}>
+            <Icon name="hourglass" size={22} color={loan.due_in_seconds < 0 ? C.red : C.purple} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.dueTitle, loan.due_in_seconds < 0 && { color: C.red }]}>
+              {loan.due_in_seconds < 0 ? 'Return overdue' : `Return due in ${formatTimeLeft(loan.due_in_seconds).replace(' left', '')}`}
+            </Text>
+            <Text style={styles.dueText} numberOfLines={1}>
+              {loan.item.title} · by {dueClockTime(loan.due_in_seconds)} · {loan.item.location}
+            </Text>
+          </View>
+          <Icon name="chevron" size={20} color={C.greyLight} />
+        </TouchableOpacity>
+      ) : null}
 
       {/* ---------- Lecture essentials: chips + grid ---------- */}
       <View style={styles.sectionRow}>
@@ -344,4 +379,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   retryText: { color: '#FFFFFF', fontWeight: 'bold' },
+  dueCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20,
+    padding: 14, marginHorizontal: 20, marginTop: 18, borderLeftWidth: 5, borderLeftColor: C.purple, ...SHADOW,
+  },
+  dueCardLate: { borderLeftColor: C.red },
+  dueIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.purpleSoft, alignItems: 'center', justifyContent: 'center' },
+  dueTitle: { fontSize: 16, fontWeight: '800', color: C.text },
+  dueText: { color: C.grey, marginTop: 2, fontSize: 13 },
 });

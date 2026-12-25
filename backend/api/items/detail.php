@@ -50,7 +50,7 @@ if ($row && !$isMine) {
 }
 
 // Other students only see available items (or ones they have a request for)
-if (!$row || (!$isMine && $row['status'] !== 'available' && $myRequest === null)) {
+if (!$row || $row['status'] === 'removed' || (!$isMine && $row['status'] !== 'available' && $myRequest === null)) {
     send_json(404, false, 'This item is no longer available.');
 }
 

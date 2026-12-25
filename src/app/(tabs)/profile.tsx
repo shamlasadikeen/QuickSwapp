@@ -18,10 +18,10 @@ import { C, initials, SHADOW } from '@/constants/ui';
 import { logoutUser } from '@/services/auth';
 import { fetchMyProfile, MyProfile } from '@/services/profile';
 
-const MENU: { label: string; icon: IconName; day?: string; href?: '/saved' }[] = [
+const MENU: { label: string; icon: IconName; day?: string; href?: '/saved' | '/my-listings' }[] = [
+  { label: 'My listings', icon: 'listings', href: '/my-listings' },
   { label: 'Saved gadgets', icon: 'heartOutline', href: '/saved' },
   { label: 'Edit profile', icon: 'edit', day: 'Day 7' },
-  { label: 'My listings', icon: 'listings', day: 'Day 7' },
   { label: 'Report a problem', icon: 'flag', day: 'Day 7' },
   { label: 'Contact support', icon: 'support', day: 'Day 7' },
 ];
