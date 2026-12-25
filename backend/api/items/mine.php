@@ -1,9 +1,5 @@
 <?php
-// =====================================================================
-// GET /api/items/mine.php      (the gadgets YOU listed - "My listings")
-// Header: Authorization: Bearer <token>
-// Every status except 'removed', newest first, with what is happening now.
-// =====================================================================
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';
@@ -37,7 +33,7 @@ $items = array_map(fn ($r) => [
     'location'         => $r['location_note'] ? $r['location_name'] . ', ' . $r['location_note'] : $r['location_name'],
     'image_url'        => $r['image_url'] ? backend_url($r['image_url']) : null,
     'pending_requests' => (int) $r['pending_requests'],
-    'active_status'    => $r['active_status'],          // 'accepted', 'on_loan' or null
+    'active_status'    => $r['active_status'],       
     'times_lent'       => (int) $r['times_lent'],
 ], $stmt->fetchAll());
 

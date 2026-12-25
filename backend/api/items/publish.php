@@ -1,10 +1,5 @@
 <?php
-// =====================================================================
-// POST /api/items/publish.php      (Add Item - "Post" on the Preview step)
-// Header: Authorization: Bearer <token>
-// Body (JSON): { "item_id" }
-// Makes a verified item 'available', so everyone sees it on Home.
-// =====================================================================
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';

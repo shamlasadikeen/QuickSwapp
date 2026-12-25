@@ -1,10 +1,4 @@
 <?php
-// =====================================================================
-// GET /api/favourites/list.php         (Profile -> Saved gadgets)
-// Header: Authorization: Bearer <token>
-// Returns the items you saved with the heart, newest first.
-// Items that are borrowed right now are included (status 'borrowed').
-// =====================================================================
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';

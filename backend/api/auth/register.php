@@ -1,9 +1,5 @@
 <?php
-// =====================================================================
-// POST /api/auth/register.php
-// Body (JSON): { "username", "email", "password", "confirm_password" }
-// Creates an UNVERIFIED user and sends a 6-digit verification code.
-// =====================================================================
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';
@@ -13,13 +9,11 @@ require_once __DIR__ . '/../../mailer.php';
 require_method('POST');
 $body = read_json_body();
 
-// ---------- 1. Read and clean the input ----------
+
 $username = trim((string) ($body['username'] ?? ''));
 $email    = strtolower(trim((string) ($body['email'] ?? '')));
 $password = (string) ($body['password'] ?? '');
 $confirm  = (string) ($body['confirm_password'] ?? '');
-
-// ---------- 2. Validate (field name => error message) ----------
 $errors = [];
 
 if (!preg_match('/^[A-Za-z0-9_]{3,30}$/', $username)) {
@@ -45,7 +39,6 @@ if ($errors) {
     send_json(422, false, 'Please fix the highlighted fields.', ['errors' => $errors]);
 }
 
-// ---------- 3. Check username / email are not already taken ----------
 $pdo = get_db();
 
 $stmt = $pdo->prepare('SELECT username, email FROM users WHERE username = ? OR email = ?');
@@ -63,7 +56,6 @@ if ($errors) {
     send_json(409, false, 'Account already exists.', ['errors' => $errors]);
 }
 
-// ---------- 4. Save user, empty profile and verification code ----------
 $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
 try {
@@ -77,7 +69,6 @@ try {
 
     $pdo->prepare('INSERT INTO user_profiles (user_id) VALUES (?)')->execute([$userId]);
 
-    // Expiry is calculated by MySQL so PHP and MySQL time zones can't disagree.
     $stmt = $pdo->prepare(
         'INSERT INTO email_verifications (user_id, code_hash, expires_at)
          VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE))'
@@ -89,14 +80,12 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    // 1062 = duplicate entry (two people registered the same name at the same moment)
     if (($e->errorInfo[1] ?? 0) === 1062) {
         send_json(409, false, 'This username or email is already registered.');
     }
     throw $e;
 }
 
-// ---------- 5. Send the code ----------
 $sent = send_verification_email($email, $username, $code);
 
 send_json(201, true,

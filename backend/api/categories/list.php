@@ -1,9 +1,4 @@
 <?php
-// =====================================================================
-// GET /api/categories/list.php
-// Header: Authorization: Bearer <token>
-// Returns every category (for the chips on the Home screen).
-// =====================================================================
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';

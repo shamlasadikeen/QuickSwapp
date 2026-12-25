@@ -1,9 +1,5 @@
 <?php
-// =====================================================================
-// POST /api/auth/logout.php
-// Header: Authorization: Bearer <token>
-// Deletes this login token, so it can't be used again.
-// =====================================================================
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';

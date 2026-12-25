@@ -1,9 +1,5 @@
 <?php
-// =====================================================================
-// GET /api/auth/me.php
-// Header: Authorization: Bearer <token>
-// Returns the signed-in user (the app uses this to check the token).
-// =====================================================================
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';

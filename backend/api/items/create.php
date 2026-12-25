@@ -1,13 +1,4 @@
 <?php
-// =====================================================================
-// POST /api/items/create.php      (Add Item - after the Details step)
-// Header: Authorization: Bearer <token>
-// Body: multipart/form-data
-//   title, category_id, location_id, location_note (optional),
-//   description (optional), condition, deposit_amount, lend_minutes,
-//   photos[]  (2 to 5 pictures: JPG, PNG or WEBP, max 8 MB each)
-// Saves the item as 'pending' and emails a 6-digit code to the owner.
-// =====================================================================
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';
@@ -19,8 +10,6 @@ const MIN_PHOTOS      = 2;
 const MAX_PHOTOS      = 5;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;   // 8 MB
 const PHOTO_TYPES     = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-
-/** Length in characters (works even if PHP's mbstring add-on is switched off). */
 function text_length(string $text): int
 {
     return function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text);
@@ -29,12 +18,10 @@ function text_length(string $text): int
 require_method('POST');
 $me = require_auth();
 
-// If the photos are bigger than PHP allows, PHP throws the whole form away
 if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
     send_json(413, false, 'The photos are too large. Please choose smaller pictures.');
 }
 
-// ---------- 1. Read and check the details ----------
 $title        = trim((string) ($_POST['title'] ?? ''));
 $categoryId   = (int) ($_POST['category_id'] ?? 0);
 $locationId   = (int) ($_POST['location_id'] ?? 0);
@@ -76,7 +63,6 @@ if ($lendMinutes < 5 || $lendMinutes > 10080) {
     $errors['lend_minutes'] = 'Choose how long it can be borrowed.';
 }
 
-// ---------- 2. Check the photos ----------
 $photos = [];
 $files  = $_FILES['photos'] ?? null;
 
@@ -102,7 +88,6 @@ if (count($photos) < MIN_PHOTOS || count($photos) > MAX_PHOTOS) {
             $errors['photos'] = 'Each photo must be 8 MB or smaller.';
             break;
         }
-        // Look at the file's real contents, not its name, to be sure it is a picture
         $info = @getimagesize($photo['tmp']);
         $mime = $info['mime'] ?? '';
         if (!isset(PHOTO_TYPES[$mime])) {
@@ -117,7 +102,6 @@ if ($errors) {
     send_json(422, false, 'Please fix the highlighted fields.', ['errors' => $errors]);
 }
 
-// ---------- 3. Save the photos with random names ----------
 $folder = __DIR__ . '/../../uploads/items';
 if (!is_dir($folder)) {
     mkdir($folder, 0775, true);
@@ -135,7 +119,6 @@ foreach ($photos as $photo) {
     $saved[] = $fileName;
 }
 
-// ---------- 4. Save the item (pending) + photos + code ----------
 try {
     $pdo->beginTransaction();
 
@@ -166,10 +149,9 @@ try {
     foreach ($saved as $fileName) {
         @unlink($folder . '/' . $fileName);
     }
-    throw $e;   // the shared error handler logs it and sends "Server error"
+    throw $e;   
 }
 
-// ---------- 5. Email the code ----------
 $sent = send_listing_code_email($me['email'], $me['username'], $code, $title);
 
 send_json(201, true,

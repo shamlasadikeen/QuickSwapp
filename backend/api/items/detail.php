@@ -1,10 +1,4 @@
 <?php
-// =====================================================================
-// GET /api/items/detail.php?id=12        (Item Details screen)
-// Header: Authorization: Bearer <token>
-// Returns one item with all its photos, the owner, your favourite and
-// your latest open request for it.
-// =====================================================================
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';
@@ -15,7 +9,6 @@ $me     = require_auth();
 $itemId = (int) ($_GET['id'] ?? 0);
 $pdo    = get_db();
 
-// ---------- 1. The item ----------
 $stmt = $pdo->prepare(
     'SELECT i.item_id, i.owner_id, i.title, i.description, i.item_condition, i.deposit_amount,
             i.lend_minutes, i.location_note, i.status, i.created_at,
@@ -34,7 +27,7 @@ $row = $stmt->fetch();
 
 $isMine = $row && (int) $row['owner_id'] === $me['user_id'];
 
-// ---------- 2. Your latest open request for it ----------
+
 $myRequest = null;
 if ($row && !$isMine) {
     $stmt = $pdo->prepare(
@@ -49,17 +42,17 @@ if ($row && !$isMine) {
     }
 }
 
-// Other students only see available items (or ones they have a request for)
+
 if (!$row || $row['status'] === 'removed' || (!$isMine && $row['status'] !== 'available' && $myRequest === null)) {
     send_json(404, false, 'This item is no longer available.');
 }
 
-// ---------- 3. Photos ----------
+
 $stmt = $pdo->prepare('SELECT image_url FROM item_images WHERE item_id = ? ORDER BY is_primary DESC, image_id ASC');
 $stmt->execute([$itemId]);
 $images = array_map(fn ($url) => backend_url($url), $stmt->fetchAll(PDO::FETCH_COLUMN));
 
-// ---------- 4. Owner's lending record + your favourite ----------
+
 $stmt = $pdo->prepare(
     "SELECT COUNT(*) FROM borrow_requests br JOIN items i ON i.item_id = br.item_id
      WHERE i.owner_id = ? AND br.status = 'returned'"

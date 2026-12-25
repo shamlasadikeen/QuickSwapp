@@ -1,12 +1,4 @@
 <?php
-// =====================================================================
-// GET /api/items/list.php
-// Header: Authorization: Bearer <token>
-// Optional: ?category_id=2   only this category
-//           ?search=charger  title or description contains this text
-//           ?limit=20        how many items (1-50, default 20)
-// Returns AVAILABLE items, newest first, for the Home screen.
-// =====================================================================
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';
@@ -15,14 +7,13 @@ require_once __DIR__ . '/../../auth.php';
 require_method('GET');
 $me = require_auth();
 
-// ---------- 1. Read the filters ----------
+
 $categoryId = (int) ($_GET['category_id'] ?? 0);
 $search     = trim((string) ($_GET['search'] ?? ''));
 $limit      = max(1, min(50, (int) ($_GET['limit'] ?? 20)));
 
 $where  = [
     "i.status = 'available'",
-    // hide items already promised to someone (accepted, waiting for the handover)
     "NOT EXISTS (SELECT 1 FROM borrow_requests br WHERE br.item_id = i.item_id AND br.status IN ('accepted','on_loan'))",
 ];
 $params = [];
@@ -32,14 +23,12 @@ if ($categoryId > 0) {
     $params[] = $categoryId;
 }
 if ($search !== '') {
-    // Escape % and _ so they are searched as normal characters
     $like     = '%' . addcslashes($search, '%_\\') . '%';
     $where[]  = '(i.title LIKE ? OR i.description LIKE ?)';
     $params[] = $like;
     $params[] = $like;
 }
 
-// ---------- 2. Load the items (+ category, location, owner, cover photo) ----------
 $sql = 'SELECT i.item_id, i.title, i.description, i.item_condition,
                i.deposit_amount, i.lend_minutes, i.location_note,
                i.is_borrowable, i.is_swappable, i.created_at,
@@ -60,8 +49,6 @@ $sql = 'SELECT i.item_id, i.title, i.description, i.item_condition,
 
 $stmt = get_db()->prepare($sql);
 $stmt->execute($params);
-
-// ---------- 3. Send them in a tidy format ----------
 $items = array_map(fn ($row) => [
     'item_id'        => (int) $row['item_id'],
     'title'          => $row['title'],

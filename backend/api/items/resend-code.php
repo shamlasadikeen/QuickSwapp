@@ -1,9 +1,5 @@
 <?php
-// =====================================================================
-// POST /api/items/resend-code.php  (Add Item - "Resend Code")
-// Header: Authorization: Bearer <token>
-// Body (JSON): { "item_id" }
-// =====================================================================
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';

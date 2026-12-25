@@ -1,10 +1,4 @@
 <?php
-// =====================================================================
-// POST /api/favourites/toggle.php      (the heart on Item Details)
-// Header: Authorization: Bearer <token>
-// Body (JSON): { "item_id" }
-// Adds the item to your favourites, or removes it if it is already there.
-// =====================================================================
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';

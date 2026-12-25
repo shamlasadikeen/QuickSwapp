@@ -1,14 +1,5 @@
 <?php
-// =====================================================================
-// POST /api/items/manage.php    (owner pauses, resumes or deletes a listing)
-// Header: Authorization: Bearer <token>
-// Body (JSON): { "item_id", "action": "pause" | "resume" | "delete" }
-//   pause  - hide it from Home while you don't have it (status 'hidden')
-//   resume - show it on Home again (status 'available')
-//   delete - remove the listing (status 'removed'; loan history is kept)
-// Not allowed while the gadget is promised to someone or on loan.
-// Waiting requests are declined automatically on pause/delete.
-// =====================================================================
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../helpers.php';
@@ -59,7 +50,6 @@ if ($action === 'pause' && $item['status'] !== 'available') {
     send_json(409, false, 'Only available items can be paused.');
 }
 
-// Pause or delete: tell everyone who is still waiting
 $stmt = $pdo->prepare("SELECT request_id, borrower_id FROM borrow_requests WHERE item_id = ? AND status = 'pending'");
 $stmt->execute([$itemId]);
 foreach ($stmt->fetchAll() as $waiting) {
